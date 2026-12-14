@@ -191,7 +191,7 @@ The Robot Controller Console can't download these files, so you'll need one of t
 | `device_name` | Description of the motor controller |
 | `firmware_version` | Version number reported by the motor controller |
 
-The columns from `current_alert_amps` to the end are read **once**, the first time a motor is logged, so they're the same in every row.
+The columns from `current_alert_amps` to the end are read **once per file**, the first time a motor is logged in that file, so they're the same in every row of a file. If you change PIDF numbers during an experiment, start a new file to record the new values.
 
 ---
 

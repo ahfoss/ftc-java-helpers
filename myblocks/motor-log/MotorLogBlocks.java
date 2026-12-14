@@ -94,7 +94,7 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
         "run_mode",                // e.g. RUN_USING_ENCODER, RUN_TO_POSITION
         "direction",               // FORWARD or REVERSE
         "zero_power_behavior",     // BRAKE or FLOAT when power is 0
-        // --- Settings (read once when the motor is first logged) ---
+        // --- Settings (read once per motor per file, when the file's first row for that motor is written) ---
         "current_alert_amps",      // current level that counts as "over current"
         "velocity_p", "velocity_i", "velocity_d", "velocity_f", // speed-control tuning numbers
         "position_p",              // position-control tuning number
@@ -111,9 +111,6 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
 
     /** All files that are open right now, looked up by their file name. */
     private static final Map<String, LogFile> openFiles = new HashMap<>();
-
-    /** Settings for each motor, read once and then reused, looked up by motor name. */
-    private static final Map<String, MotorSettings> motorSettings = new HashMap<>();
 
     /**
      * The OpMode that opened the files. Static variables survive after an
@@ -170,11 +167,13 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
             return;
         }
 
-        // Read the slow-changing settings once per motor, then reuse them.
-        MotorSettings settings = motorSettings.get(motorName);
+        // Read the slow-changing settings once per motor for this file, then
+        // reuse them. Each file keeps its own copy, so a new experiment file
+        // picks up any settings you changed since the last one.
+        MotorSettings settings = log.motorSettings.get(motorName);
         if (settings == null) {
             settings = MotorSettings.read(motor);
-            motorSettings.put(motorName, settings);
+            log.motorSettings.put(motorName, settings);
         }
 
         // Build the row and save it.
@@ -198,7 +197,6 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
             log.close();
         }
         openFiles.clear();
-        motorSettings.clear();
     }
 
     // ------------------------------------------------------------------
@@ -309,12 +307,14 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
     // Small helper classes
     // ------------------------------------------------------------------
 
-    /** One open CSV file, plus the time it was started. */
+    /** One open CSV file, plus the time it was started and the settings of the motors in it. */
     private static class LogFile {
         final File file;
         /** Null if the file could not be opened. */
         BufferedWriter writer;
         final long startNanos = System.nanoTime();
+        /** Settings for each motor logged in this file, looked up by motor name. */
+        final Map<String, MotorSettings> motorSettings = new HashMap<>();
 
         private LogFile(File file) {
             this.file = file;
