@@ -15,3 +15,4 @@ Each tidbit lives in its own folder with a self-contained `.java` file (package 
 
 - [myblocks/](myblocks/)
   - [hello-world](myblocks/hello-world/): a block that prints "Hello world" to telemetry
+  - [motor-log](myblocks/motor-log/): blocks that record a motor's data to a CSV file

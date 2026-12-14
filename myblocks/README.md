@@ -25,3 +25,4 @@ Official docs: [Custom FTC Blocks (myBlocks)](https://ftc-docs.firstinspires.org
 | Folder | What it does |
 | --- | --- |
 | [hello-world](hello-world/) | One block that prints "Hello world" to telemetry |
+| [motor-log](motor-log/) | Records a motor's speed, position, current, battery voltage and settings to a CSV file |
