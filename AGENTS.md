@@ -18,6 +18,7 @@ myblocks/                 custom Blocks ("myBlocks") written in Java
   <tidbit-name>/          one folder per tidbit
     <ClassName>.java      single self-contained source file
     README.md             step-by-step install + usage guide for students
+test/                     desktop test harness (see test/README.md)
 opmodes/    (planned)     standalone OpModes
 utilities/  (planned)     plain Java helper classes
 ```
@@ -30,7 +31,17 @@ Start with `myblocks/hello-world/` as the reference example for structure, code 
 - **Package:** always `package org.firstinspires.ftc.teamcode;`. OnBot Java expects it.
 - **Unique class names.** Every file lands in the same package on the robot, so no two tidbits may share a class name. myBlocks classes end in `Blocks`, for example `HelloWorldBlocks`.
 - **myBlocks:** extend `BlocksOpModeCompanion`. Exported methods are `public static` and annotated with `@ExportToBlocks`, with `heading`, `comment`, `tooltip` and, where needed, `parameterLabels` filled in.
-- **No build system.** The repo contains no FTC SDK or Gradle setup, so code can't be compiled here. Use only standard FTC SDK APIs, double-check imports, and tell the user that the code has to be tested on a robot.
+- **No robot build system.** There's no Gradle or Android setup. Code is checked with the desktop test harness below, but it still has to be tried on a real robot.
+
+## Testing (required)
+
+Run the harness from the repo root before every commit that touches Java code (needs JDK 17+):
+
+```
+java test/RunTests.java
+```
+
+It compiles every tidbit against the real FTC SDK, checks `@ExportToBlocks` rules, and runs the tests in `test/tests/`. Every tidbit class `Foo` needs a `test/tests/FooTest.java`; see `test/README.md`. Tidbits that need test access to internals use package-private members (not `private`) and say so in a comment.
 
 ## Documentation and comments (required)
 
