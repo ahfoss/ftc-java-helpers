@@ -52,9 +52,18 @@ import java.util.Map;
  *   <li>{@code logMotor(motorName, fileName)}: add one row for one motor.
  *       You can log several motors into the same file; the "motor_name"
  *       column tells the rows apart.</li>
+ *   <li>{@code stopLoggingFile(fileName)}: finish and close one file. Use
+ *       this to end one experiment before starting the next one in a new file.</li>
  *   <li>{@code stopLogging()}: finish and close all files. Optional, but
  *       good to put at the end of your program.</li>
  * </ul>
+ *
+ * <p>Running a series of experiments: in a loop, change a setting (power,
+ * PIDF, run mode...), call logMotor with a file name for this experiment
+ * (for example "exp_1", "exp_2"...) while the motor runs, then call
+ * stopLoggingFile with that same name. Each file starts its own clock at 0
+ * and re-reads the motor's settings, so each experiment's file is complete
+ * on its own.
  */
 public class MotorLogBlocks extends BlocksOpModeCompanion {
 
@@ -181,11 +190,36 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
     }
 
     /**
+     * Finishes and closes one MotorLog file.
+     *
+     * <p>Use this at the end of each experiment. After it runs, the next
+     * logMotor call starts a new file. If that call uses the <b>same</b> file
+     * name, the file is replaced, so give each experiment its own name.
+     * Closing a file that isn't open does nothing.
+     *
+     * @param fileName the same file name you gave logMotor, for example "exp_1".
+     */
+    @ExportToBlocks(
+        heading = "Motor Log",
+        comment = "Closes one MotorLog file. Use the same file name you gave logMotor.",
+        tooltip = "Finish and close one MotorLog CSV file, ending this experiment",
+        parameterLabels = {"File Name"},
+        parameterDefaultValues = {"motor_log"}
+    )
+    public static void stopLoggingFile(String fileName) {
+        // remove() takes the file out of the list of open files and gives it
+        // back to us (or gives null if no file with that name was open).
+        LogFile log = openFiles.remove(cleanFileName(fileName));
+        if (log != null) {
+            log.close();
+        }
+    }
+
+    /**
      * Finishes and closes every MotorLog file.
      *
      * <p>Rows are already saved as they are written, so your data is safe even
-     * without this block. Using it at the end of your program is still tidy,
-     * and it lets you start a new file with the same name in the same run.
+     * without this block. Using it at the end of your program is still tidy.
      */
     @ExportToBlocks(
         heading = "Motor Log",

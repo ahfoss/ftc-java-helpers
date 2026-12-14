@@ -87,6 +87,45 @@ public class MotorLogBlocksTest {
         Check.equal(2, readCsv(new File(folder, "run.csv")).size(), "lines (header + 1 row from the new run)");
     }
 
+    static void testExperimentLoopWritesOneFilePerExperiment() throws IOException {
+        File folder = useTempFolder();
+        Map<String, Object> motor = addMotor("arm");
+
+        // Like a Blocks "repeat" loop: change a setting, log a few rows, close the file.
+        for (int experiment = 1; experiment <= 3; experiment++) {
+            motor.put("getPower", experiment * 0.25);
+            motor.put("getPIDFCoefficients", new PIDFCoefficients(experiment * 10, 0, 0, 0));
+            for (int sample = 0; sample < 2; sample++) {
+                MotorLogBlocks.logMotor("arm", "exp_" + experiment);
+            }
+            MotorLogBlocks.stopLoggingFile("exp_" + experiment);
+        }
+
+        for (int experiment = 1; experiment <= 3; experiment++) {
+            List<List<String>> rows = readCsv(new File(folder, "exp_" + experiment + ".csv"));
+            Check.equal(3, rows.size(), "exp_" + experiment + " lines (header + 2 rows)");
+            Map<String, String> first = row(rows, 1);
+            Check.equal(String.valueOf(experiment * 0.25), first.get("power"), "exp_" + experiment + " power");
+            // Settings are re-read for each new file, so the new PIDF value shows up.
+            Check.equal(String.valueOf(experiment * 10.0), first.get("velocity_p"), "exp_" + experiment + " velocity_p");
+        }
+    }
+
+    static void testStopLoggingFileClosesOnlyThatFile() throws IOException {
+        File folder = useTempFolder();
+        addMotor("arm");
+
+        MotorLogBlocks.logMotor("arm", "a");
+        MotorLogBlocks.logMotor("arm", "b");
+        MotorLogBlocks.stopLoggingFile("a.csv"); // same cleanup rules as logMotor, so ".csv" is fine
+        MotorLogBlocks.logMotor("arm", "b");     // "b" is still open and keeps growing
+        MotorLogBlocks.stopLoggingFile("never_opened"); // does nothing, no error
+        MotorLogBlocks.stopLogging();
+
+        Check.equal(2, readCsv(new File(folder, "a.csv")).size(), "a.csv lines (header + 1 row)");
+        Check.equal(3, readCsv(new File(folder, "b.csv")).size(), "b.csv lines (header + 2 rows)");
+    }
+
     static void testUnknownMotorTypeLeavesRpmBlank() throws IOException {
         File folder = useTempFolder();
         Map<String, Object> motor = addMotor("arm");

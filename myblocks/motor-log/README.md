@@ -77,12 +77,13 @@ If you see errors, check that the file name is exactly `MotorLogBlocks.java` and
 2. **Refresh the page** (`F5`, or the ↻ button). This makes the Blocks editor notice the new blocks.
 3. Click your **existing** OpMode to open it.
 4. In the toolbox on the left, scroll to the **bottom** and click **Java Classes** (on older robot software it's called **My Blocks**), then **MotorLogBlocks**.
-5. You'll see two blocks:
+5. You'll see three blocks:
 
    | Block | What it does |
    | --- | --- |
    | **call MotorLogBlocks.logMotor** with **Motor Name** and **File Name** | Saves one row about one motor. |
-   | **call MotorLogBlocks.stopLogging** | Finishes and closes the files. |
+   | **call MotorLogBlocks.stopLoggingFile** with **File Name** | Finishes and closes one file. Used for [a series of experiments](#running-a-series-of-experiments). |
+   | **call MotorLogBlocks.stopLogging** | Finishes and closes all the files. |
 
 6. Drag **logMotor** **inside** your loop, so it runs over and over while your OpMode runs.
 7. Click on the **Motor Name** text and type your motor's name, exactly as it is in the configuration.
@@ -107,6 +108,44 @@ to runOpMode
 **Want to log more than one motor?** Add another **logMotor** block in the loop with the other motor's name. You can use the **same file name** (rows are labeled with the motor name) or a **different** one (one file per motor).
 
 10. Click **Save OpMode**.
+
+---
+
+## Running a series of experiments
+
+To compare different settings, like different powers, run modes, or PIDF tuning numbers, you can run several experiments in one OpMode and save **each one in its own file**. Every experiment follows the same pattern:
+
+1. Change the setting.
+2. Run the motor for a while, calling **logMotor** with this experiment's file name.
+3. Call **stopLoggingFile** with that same file name to close it.
+
+Each file has its own clock starting at 0 and its own copy of the motor's settings, so you can compare files side by side.
+
+Here is an example that runs the motor at 3 different powers for 2 seconds each and saves `exp_1.csv`, `exp_2.csv`, and `exp_3.csv`:
+
+```
+to runOpMode
+  set myTimer to new ElapsedTime                         (Utilities → Time → ElapsedTime)
+  call LinearOpMode.waitForStart
+  count with i from 1 to 3 by 1                          (Loops)
+    set arm.Power to (i × 0.25)                          (Actuators → DcMotor, and Math)
+    call myTimer.reset
+    repeat while (call LinearOpMode.opModeIsActive) and (myTimer.Seconds < 2)
+      call MotorLogBlocks.logMotor
+          Motor Name  "arm"
+          File Name   create text with "exp_" i          (Text → create text with)
+    call MotorLogBlocks.stopLoggingFile
+          File Name   create text with "exp_" i          <-- the same name as above
+    set arm.Power to 0
+    call LinearOpMode.sleep  1000                        (let the motor stop before the next one)
+  call MotorLogBlocks.stopLogging
+```
+
+Tips:
+
+- **Give each experiment a different file name.** Building the name with **create text with** and the loop variable (`exp_1`, `exp_2`, ...) does this for you. If two experiments use the same name, the second one replaces the first.
+- The **File Name** in **stopLoggingFile** must match the one in **logMotor**. The easiest way to be sure is to copy and paste the same **create text with** block (right-click → **Duplicate**).
+- Closing a file that isn't open does nothing, so an extra **stopLoggingFile** is harmless.
 
 ---
 
