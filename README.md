@@ -1,5 +1,8 @@
 # ftc-java-helpers
 A miscellany of code tidbits for various OnBot Java investigations and functionality.
+All FTC teams are encouraged to use anything that is helpful in their builds!
+All code should have a README.md that helps you learn what it is doing.
+If any explanation is confusing, please file an issue describing your questions and I'll try to update the repo to answer them.
 
 ## Layout
 
