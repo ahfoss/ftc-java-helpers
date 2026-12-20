@@ -63,13 +63,19 @@ public final class Fakes {
      *
      * <p>When code calls a method on it, the answer comes from {@code answers}
      * (method name to value). Methods not listed return 0, false, or null.
+     * If the answer is a RuntimeException, the method throws it instead, to
+     * simulate a device that can't do something.
      * {@code answers} can be changed later to simulate the device changing.
      */
     public static <T> T device(Class<T> type, Map<String, Object> answers) {
         Object fake = Proxy.newProxyInstance(Fakes.class.getClassLoader(), new Class<?>[] {type},
             (proxy, method, args) -> {
                 if (answers.containsKey(method.getName())) {
-                    return answers.get(method.getName());
+                    Object answer = answers.get(method.getName());
+                    if (answer instanceof RuntimeException) {
+                        throw (RuntimeException) answer;
+                    }
+                    return answer;
                 }
                 return defaultValue(method.getReturnType());
             });

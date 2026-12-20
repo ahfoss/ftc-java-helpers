@@ -8,8 +8,10 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.MotorConfigurationType;
 import com.qualcomm.robotcore.util.RobotLog;
 
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
+import java.io.Writer;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -161,6 +163,93 @@ public class MotorLogBlocksTest {
             "expected a RobotLog error, got " + RobotLog.messages);
     }
 
+    static void testBatteryVoltageIsTheLowestHub() throws IOException {
+        File folder = useTempFolder();
+        addMotor("arm");
+        addVoltageSensor("hub1", 13.0);
+        // Two hubs read 12.0, so whatever order the hubs are checked in, one
+        // reading is not lower than the lowest so far, and is skipped.
+        addVoltageSensor("hub2", 12.0);
+        addVoltageSensor("hub3", 12.0);
+
+        MotorLogBlocks.logMotor("arm", "battery");
+        MotorLogBlocks.stopLogging();
+
+        Check.equal("12.0", row(readCsv(new File(folder, "battery.csv")), 1).get("battery_voltage"), "battery_voltage");
+    }
+
+    static void testPidfReadErrorLeavesColumnsBlank() throws IOException {
+        File folder = useTempFolder();
+        Map<String, Object> motor = addMotor("arm");
+        // Some motor controllers can't report their tuning numbers.
+        motor.put("getPIDFCoefficients", new UnsupportedOperationException("no PIDF on this controller"));
+
+        MotorLogBlocks.logMotor("arm", "no_pidf");
+        MotorLogBlocks.stopLogging();
+
+        Map<String, String> first = row(readCsv(new File(folder, "no_pidf.csv")), 1);
+        Check.equal("", first.get("velocity_p"), "velocity_p");
+        Check.equal("", first.get("position_p"), "position_p");
+        Check.equal("280.0", first.get("velocity_ticks_per_sec"), "the rest of the row is still written");
+        Check.isTrue(RobotLog.messages.stream().anyMatch(line -> line.startsWith("W/MotorLog: Could not read PIDF")),
+            "expected a RobotLog warning, got " + RobotLog.messages);
+    }
+
+    static void testWriteErrorClosesTheFileAndWarns() throws IOException {
+        useTempFolder();
+        addMotor("arm");
+        MotorLogBlocks.logMotor("arm", "x");
+
+        // Simulate the storage failing after the file was opened (for example,
+        // it fills up): swap the file's writer for one that always fails.
+        MotorLogBlocks.LogFile log = MotorLogBlocks.openFiles.get("x");
+        log.writer.close();
+        log.writer = new BufferedWriter(new BrokenWriter());
+
+        MotorLogBlocks.logMotor("arm", "x"); // the write fails, then closing fails too
+        Check.isTrue(RobotLog.messages.stream().anyMatch(line -> line.startsWith("E/MotorLog: Could not write")),
+            "expected a write error in RobotLog, got " + RobotLog.messages);
+        Check.isTrue(RobotLog.messages.stream().anyMatch(line -> line.startsWith("E/MotorLog: Could not close")),
+            "expected a close error in RobotLog, got " + RobotLog.messages);
+        Check.isTrue(log.writer == null, "the broken file should be closed");
+
+        MotorLogBlocks.logMotor("arm", "x"); // the robot keeps running and shows a warning
+        Check.isTrue(Fakes.telemetryLines.stream().anyMatch(line -> line.startsWith("MotorLog: could not write")),
+            "expected a telemetry warning, got " + Fakes.telemetryLines);
+        MotorLogBlocks.stopLogging();
+    }
+
+    static void testClosedFileIgnoresWritesAndExtraCloses() throws IOException {
+        File folder = useTempFolder();
+        addMotor("arm");
+        MotorLogBlocks.logMotor("arm", "x");
+
+        MotorLogBlocks.LogFile log = MotorLogBlocks.openFiles.get("x");
+        log.close();
+        log.close();                              // closing twice does nothing
+        log.writeRow(new Object[] {"too late"});  // writing after closing does nothing
+        MotorLogBlocks.stopLogging();
+
+        Check.equal(2, readCsv(new File(folder, "x.csv")).size(), "lines (header + 1 row)");
+    }
+
+    static void testToCsv() {
+        Check.equal("", MotorLogBlocks.toCsv(null), "missing value");
+        Check.equal("plain", MotorLogBlocks.toCsv("plain"), "plain text is unchanged");
+        Check.equal("\"a,b\"", MotorLogBlocks.toCsv("a,b"), "comma: wrapped in quotes");
+        Check.equal("\"say \"\"hi\"\"\"", MotorLogBlocks.toCsv("say \"hi\""), "quote: doubled and wrapped");
+        Check.equal("\"two\nlines\"", MotorLogBlocks.toCsv("two\nlines"), "new line: wrapped in quotes");
+    }
+
+    /**
+     * Blocks only calls the static methods, so it never creates a
+     * MotorLogBlocks object. Java still gives every class a hidden default
+     * constructor; this runs it so the coverage report counts every line.
+     */
+    static void testDefaultConstructor() {
+        Check.isTrue(new MotorLogBlocks() != null, "constructor");
+    }
+
     static void testCleanFileName() {
         Check.equal("arm_test", MotorLogBlocks.cleanFileName("arm_test"), "plain name");
         Check.equal("arm_test", MotorLogBlocks.cleanFileName("arm_test.csv"), ".csv removed");
@@ -204,6 +293,24 @@ public class MotorLogBlocksTest {
         answers.put("getDeviceName", "Fake Motor Controller");
         Fakes.hardwareMap.add(name, Fakes.device(DcMotorEx.class, answers));
         return answers;
+    }
+
+    /** A Writer that fails every time, like storage that is full or was removed. */
+    private static class BrokenWriter extends Writer {
+        @Override
+        public void write(char[] chars, int offset, int length) throws IOException {
+            throw new IOException("pretend the storage is full");
+        }
+
+        @Override
+        public void flush() throws IOException {
+            throw new IOException("pretend the storage is full");
+        }
+
+        @Override
+        public void close() throws IOException {
+            throw new IOException("pretend the storage is full");
+        }
     }
 
     private static void addVoltageSensor(String name, double volts) {

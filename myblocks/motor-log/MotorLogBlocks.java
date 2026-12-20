@@ -118,8 +118,12 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
         "firmware_version",        // version number reported by the controller
     };
 
-    /** All files that are open right now, looked up by their file name. */
-    private static final Map<String, LogFile> openFiles = new HashMap<>();
+    /**
+     * All files that are open right now, looked up by their file name. (Not
+     * "private", so the test harness can reach a file and simulate a broken
+     * storage card.)
+     */
+    static final Map<String, LogFile> openFiles = new HashMap<>();
 
     /**
      * The OpMode that opened the files. Static variables survive after an
@@ -341,8 +345,11 @@ public class MotorLogBlocks extends BlocksOpModeCompanion {
     // Small helper classes
     // ------------------------------------------------------------------
 
-    /** One open CSV file, plus the time it was started and the settings of the motors in it. */
-    private static class LogFile {
+    /**
+     * One open CSV file, plus the time it was started and the settings of the
+     * motors in it. (Not "private", so the test harness can test it directly.)
+     */
+    static class LogFile {
         final File file;
         /** Null if the file could not be opened. */
         BufferedWriter writer;

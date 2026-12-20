@@ -38,7 +38,7 @@ Limits: fakes return the values a test sets, so the tests check the tidbit's own
 
 1. Create `test/tests/<ClassName>Test.java` in `package org.firstinspires.ftc.teamcode`.
 2. Add `static void testSomething()` methods. Each method gets a fresh fake robot.
-3. Add fake devices with `Fakes.hardwareMap.add("name", Fakes.device(DcMotorEx.class, answers))`, where `answers` maps method names to return values.
+3. Add fake devices with `Fakes.hardwareMap.add("name", Fakes.device(DcMotorEx.class, answers))`, where `answers` maps method names to return values. To make a method fail, give it an exception, for example `new UnsupportedOperationException()`, as its answer.
 4. Call your block methods, then check results with `Check.*`.
 
 See `tests/MotorLogBlocksTest.java` for a full example.

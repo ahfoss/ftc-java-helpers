@@ -19,4 +19,13 @@ public class HelloWorldBlocksTest {
         Check.isTrue(RobotLog.messages.contains("I/HelloWorldBlocks: Hello world"),
             "expected a RobotLog info message, got " + RobotLog.messages);
     }
+
+    /**
+     * Blocks only calls the static methods, so it never creates a
+     * HelloWorldBlocks object. Java still gives every class a hidden default
+     * constructor; this runs it so the coverage report counts every line.
+     */
+    static void testDefaultConstructor() {
+        Check.isTrue(new HelloWorldBlocks() != null, "constructor");
+    }
 }
