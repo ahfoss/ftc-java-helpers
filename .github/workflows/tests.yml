@@ -1,0 +1,100 @@
+# Runs the desktop test harness (test/RunTests.java) on every push to main
+# and every pull request, and measures line coverage with JaCoCo.
+#
+# The coverage badge in README.md reads .github/badges/coverage.json from
+# main. On pushes to main, the badge job commits a new coverage.json, but
+# only when the percentage has changed.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  JACOCO_VERSION: 0.8.12
+  # SHA-256 of the JaCoCo jars from Maven Central. Update together with JACOCO_VERSION.
+  JACOCO_AGENT_SHA256: 115e8e6e6593ca3a9892dfef695df4d487c706e59e71e64dc0ab95716ee02622
+  JACOCO_CLI_SHA256: 594c01125b84864a7fc5a9efab19b71b7de36b27346863f6d7cd0cd45400ceb0
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'   # the oldest JDK the harness supports
+
+      # Reuse the downloaded FTC SDK between runs. The key changes whenever
+      # RunTests.java changes, which is where the SDK version lives.
+      - uses: actions/cache@v4
+        with:
+          path: test/.cache
+          key: ftc-sdk-${{ hashFiles('test/RunTests.java') }}
+
+      - name: Download JaCoCo
+        run: |
+          base=https://repo1.maven.org/maven2/org/jacoco
+          curl -sSfL -o jacocoagent.jar "$base/org.jacoco.agent/$JACOCO_VERSION/org.jacoco.agent-$JACOCO_VERSION-runtime.jar"
+          curl -sSfL -o jacococli.jar   "$base/org.jacoco.cli/$JACOCO_VERSION/org.jacoco.cli-$JACOCO_VERSION-nodeps.jar"
+          echo "$JACOCO_AGENT_SHA256  jacocoagent.jar" | sha256sum -c
+          echo "$JACOCO_CLI_SHA256  jacococli.jar"     | sha256sum -c
+
+      # The JaCoCo agent records which lines of tidbit code the tests run.
+      - name: Run tests with coverage
+        run: java -javaagent:jacocoagent.jar=destfile=jacoco.exec,includes=org.firstinspires.ftc.teamcode.* test/RunTests.java
+
+      - name: Build coverage badge data
+        run: |
+          java -jar jacococli.jar report jacoco.exec --classfiles test/build/tidbits --csv coverage.csv
+          # Columns 8 and 9 of JaCoCo's CSV are LINE_MISSED and LINE_COVERED.
+          pct=$(awk -F, 'NR>1 {m+=$8; c+=$9} END {printf "%d", 100*c/(m+c)}' coverage.csv)
+          if   [ "$pct" -ge 90 ]; then color=brightgreen
+          elif [ "$pct" -ge 75 ]; then color=yellow
+          else color=red; fi
+          # shields.io "endpoint" badge format.
+          echo "{\"schemaVersion\":1,\"label\":\"coverage\",\"message\":\"${pct}%\",\"color\":\"$color\"}" > coverage.json
+          echo "### Line coverage: ${pct}%" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.json
+            coverage.csv
+
+  badge:
+    # Only update the badge for real pushes to main, not for pull requests.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # only this job can push, and it never runs PR code
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage
+          path: new
+
+      - name: Commit coverage.json if the number changed
+        run: |
+          if cmp -s new/coverage.json .github/badges/coverage.json; then
+            echo "Coverage unchanged; nothing to commit."
+            exit 0
+          fi
+          mkdir -p .github/badges
+          cp new/coverage.json .github/badges/coverage.json
+          git add .github/badges/coverage.json
+          # Pushes made with the built-in token don't start new workflow
+          # runs; [skip ci] is a second guard against a loop.
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -qm "Update coverage badge [skip ci]"
+          git push origin HEAD:main
