@@ -1,4 +1,8 @@
 # ftc-java-helpers
+
+![Tests](https://github.com/ahfoss/ftc-java-helpers/actions/workflows/tests.yml/badge.svg)
+![Test coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ahfoss/ftc-java-helpers/main/.github/badges/coverage.json)
+
 A miscellany of code tidbits for various OnBot Java investigations and functionality.
 
 ## Layout
